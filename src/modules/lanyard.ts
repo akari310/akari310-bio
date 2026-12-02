@@ -121,7 +121,6 @@ export function updatePresence(d: any) {
     const activityCard = document.getElementById('activity-card-container');
     const spotifyBox = document.getElementById('spotify-box');
     const gameBox = document.getElementById('game-box');
-    const idleBox = document.getElementById('rp-idle-box');
     const skeletonBox = document.getElementById('skeleton-box');
     const infoBox = document.querySelector('.activity-box');
 
@@ -243,31 +242,14 @@ export function updatePresence(d: any) {
             }
         }
 
-        // Sync compact idle status card (used when neither Spotify nor Game RP is active)
-        const idleAvatar = document.getElementById('rp-idle-avatar') as HTMLImageElement;
-        const idleBadge = document.getElementById('rp-idle-badge');
-        const idleName = document.getElementById('rp-idle-name');
-        const idleSub = document.getElementById('rp-idle-sub');
-        const idleStatus = document.getElementById('rp-idle-status');
-        if (idleAvatar) idleAvatar.src = av;
-        if (idleBadge) {
-            idleBadge.textContent = s.toUpperCase();
-            idleBadge.className = `side-badge ${s}`;
-        }
-        if (idleName) idleName.textContent = u.global_name || 'Nguyễn Ngọc Anh';
-        if (idleSub) idleSub.textContent = `${u.username || 'akari310'} • ${s.toUpperCase()}`;
-        if (idleStatus) idleStatus.textContent = cs?.state || (s === 'offline' ? 'Currently offline' : 'Not playing anything right now');
-
         // Rich Presence Logic
         const gameActivity = d.activities?.find((a: any) => a.type !== 4);
 
         if ((window as any).spotifyInterval) clearInterval((window as any).spotifyInterval);
 
         if (d.spotify && activityCard && spotifyBox && gameBox) {
-            activityCard.classList.remove('hidden');
             spotifyBox.classList.remove('hidden');
             gameBox.classList.add('hidden');
-            if (idleBox) idleBox.classList.add('hidden');
             if (skeletonBox) skeletonBox.classList.add('hidden');
             
             (document.getElementById('sp-art') as HTMLImageElement).src = d.spotify.album_art_url;
@@ -296,10 +278,8 @@ export function updatePresence(d: any) {
             }
             
         } else if (gameActivity && activityCard && gameBox && spotifyBox) {
-            activityCard.classList.remove('hidden');
             gameBox.classList.remove('hidden');
             spotifyBox.classList.add('hidden');
-            if (idleBox) idleBox.classList.add('hidden');
             if (skeletonBox) skeletonBox.classList.add('hidden');
             
             const rpHeader = document.getElementById('rp-header');
@@ -467,12 +447,12 @@ export function updatePresence(d: any) {
             }
             
         } else {
-            if (activityCard) activityCard.classList.remove('hidden');
             if (spotifyBox) spotifyBox.classList.add('hidden');
             if (gameBox) gameBox.classList.add('hidden');
             if (skeletonBox) skeletonBox.classList.add('hidden');
-            if (idleBox) idleBox.classList.remove('hidden');
         }
+
+        syncActivityCardVisibility();
 
         requestAnimationFrame(() => {
             if (activityCard) activityCard.classList.remove('fade-transition');
@@ -750,9 +730,7 @@ async function renderGameWidgets(widgets: any[]) {
     if (!allIds.length) return;
 
     const apps = await fetchAppsMetadata(allIds);
-    const gamesDivider = document.getElementById('games-divider');
     const gamesSection = document.getElementById('games-section');
-    const activityCard = document.getElementById('activity-card-container');
     const spotlightSub = document.getElementById('spotlight-game-sub');
     const spotlightSlot = document.getElementById('spotlight-game-slot');
 
@@ -839,9 +817,29 @@ async function renderGameWidgets(widgets: any[]) {
     }
 
     if (anyRendered) {
-        if (gamesDivider) gamesDivider.classList.remove('hidden');
         if (gamesSection) gamesSection.classList.remove('hidden');
-        if (activityCard) activityCard.classList.remove('hidden');
+    }
+    syncActivityCardVisibility();
+}
+
+/** Sync right-hand activity card and divider visibility: show Rich Presence only when active, and hide the divider when games sit alone. */
+function syncActivityCardVisibility() {
+    const activityCard = document.getElementById('activity-card-container');
+    const spotifyBox = document.getElementById('spotify-box');
+    const gameBox = document.getElementById('game-box');
+    const gamesDivider = document.getElementById('games-divider');
+    const gamesSection = document.getElementById('games-section');
+
+    const hasRichPresence =
+        (!!spotifyBox && !spotifyBox.classList.contains('hidden')) ||
+        (!!gameBox && !gameBox.classList.contains('hidden'));
+    const hasGames = !!gamesSection && !gamesSection.classList.contains('hidden');
+
+    if (gamesDivider) {
+        gamesDivider.classList.toggle('hidden', !(hasRichPresence && hasGames));
+    }
+    if (activityCard) {
+        activityCard.classList.toggle('hidden', !(hasRichPresence || hasGames));
     }
 }
 
