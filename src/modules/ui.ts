@@ -373,8 +373,8 @@ export function initAnonymousForm() {
             const msg = msgInput?.value.trim();
 
             if (!msg) {
-                showFieldError('Enter your message — lời nhắn không được để trống.');
-                showToast(`<i class=\"fa-solid fa-triangle-exclamation\" style=\"color: var(--c-pink);\"></i> Vui lòng nhập lời nhắn!`);
+                showFieldError('Please enter a message before sending.');
+                showToast(`<i class=\"fa-solid fa-triangle-exclamation\" style=\"color: var(--c-pink);\"></i> Please enter a message!`);
                 return;
             }
             if (msg.length > 300) {

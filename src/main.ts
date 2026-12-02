@@ -2,7 +2,7 @@ import tippy from 'tippy.js';
 import 'tippy.js/dist/tippy.css';
 
 import { initYouTube } from './modules/youtube';
-import { initLanyard, fetchExtendedProfile } from './modules/lanyard';
+import { initLanyard, fetchExtendedProfile, initExtendedProfilePolling } from './modules/lanyard';
 import { initSakura, startAnimLoop } from './modules/canvas';
 import { 
     initEntry, 
@@ -35,9 +35,10 @@ initYouTube(() => userInteracted);
 initSakura();
 startAnimLoop();
 
-// 4. Initialize Discord API (Lanyard)
+// 4. Initialize Discord API (Lanyard + Profile Badges/Games polling)
 initLanyard();
 fetchExtendedProfile();
+initExtendedProfilePolling();
 
 // 5. Initialize Tippy.js Tooltips
 tippy('[data-tippy-content]', {

@@ -482,8 +482,11 @@ interface GameMeta {
     ts: number;
 }
 
-const APPS_CACHE_KEY = 'akari_discord_apps_v1';
+const APPS_CACHE_KEY = 'akari_discord_apps_v2';
 const APPS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+let lastBadgesSig = '';
+let lastWidgetsSig = '';
+let lastExtendedFetchMs = 0;
 
 const GAME_FALLBACK_LINKS: Record<string, string> = {
     '700136079562375258': 'https://playvalorant.com/',
@@ -494,14 +497,14 @@ const GAME_FALLBACK_LINKS: Record<string, string> = {
 };
 
 const WIDGET_TAG_LABELS: Record<string, { label: string; icon: string }> = {
-    love_it: { label: 'Rất thích', icon: 'fa-solid fa-heart' },
-    kind_of_love_it: { label: 'Khá thích nó', icon: 'fa-solid fa-thumbs-up' },
-    like_it: { label: 'Thích', icon: 'fa-solid fa-thumbs-up' },
-    expert: { label: 'Chuyên gia', icon: 'fa-solid fa-award' },
-    experienced: { label: 'Có kinh nghiệm', icon: 'fa-solid fa-star' },
-    casual: { label: 'Chơi giải trí', icon: 'fa-solid fa-gamepad' },
-    better_than_you: { label: 'Tốt hơn bạn', icon: 'fa-solid fa-award' },
-    want_to_play: { label: 'Muốn chơi', icon: 'fa-solid fa-bookmark' },
+    love_it: { label: 'Love it', icon: 'fa-solid fa-heart' },
+    kind_of_love_it: { label: 'Kind of like it', icon: 'fa-solid fa-thumbs-up' },
+    like_it: { label: 'Like it', icon: 'fa-solid fa-thumbs-up' },
+    expert: { label: 'Expert', icon: 'fa-solid fa-award' },
+    experienced: { label: 'Experienced', icon: 'fa-solid fa-star' },
+    casual: { label: 'Casual', icon: 'fa-solid fa-gamepad' },
+    better_than_you: { label: 'Better than you', icon: 'fa-solid fa-award' },
+    want_to_play: { label: 'Want to play', icon: 'fa-solid fa-bookmark' },
 };
 
 function attachDiscordTippy(el: Element, htmlContent: string) {
@@ -520,9 +523,30 @@ function escapeHtml(s: string): string {
     return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
 }
 
-function renderBadges(badges: any[]) {
+function getAccountAgeDetail(): string {
+    try {
+        const createdMs = Number((BigInt(CONFIG.DISCORD_ID) >> 22n) + 1420070400000n);
+        const created = new Date(createdMs);
+        const years = Math.max(1, Math.floor((Date.now() - createdMs) / (365.25 * 24 * 3600 * 1000)));
+        const dateStr = created.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return `${years} ${years === 1 ? 'Year' : 'Years'} on Discord<br><span style="opacity:.75;font-size:0.75rem">Member since ${dateStr}</span>`;
+    } catch {
+        return 'Account Age';
+    }
+}
+
+function renderBadges(badges: any[], profileJson: any) {
     const row = document.getElementById('discord-badges-row');
     if (!row || !Array.isArray(badges) || badges.length === 0) return;
+
+    const totalGames = new Set(
+        (profileJson?.widgets || []).flatMap((w: any) => (w?.data?.games || []).map((g: any) => g.game_id))
+    ).size;
+    const steamGames = profileJson?.connected_accounts?.find((a: any) => a.type === 'steam')?.metadata?.game_count;
+
+    const sig = JSON.stringify({ badges, totalGames, steamGames });
+    if (sig === lastBadgesSig) return;
+    lastBadgesSig = sig;
 
     row.innerHTML = '';
     badges.forEach((b) => {
@@ -548,6 +572,17 @@ function renderBadges(badges: any[]) {
             tip = `Last Meadow Online<br>${escapeHtml(b.description || 'Level 100 Reached')}`;
         } else if (b.id === 'orb_profile_badge') {
             tip = `Collected the<br>Orb Profile Badge`;
+        } else if (b.id === 'account_age') {
+            tip = getAccountAgeDetail();
+        } else if (b.id === 'game_variety') {
+            const extra = totalGames > 0
+                ? `${totalGames} games in collection` + (steamGames ? ` · ${steamGames} on Steam` : '')
+                : 'Played various PC games';
+            tip = `Game Variety<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(extra)}</span>`;
+        } else if (b.id === 'game_time') {
+            tip = `Game Time<br><span style="opacity:.75;font-size:0.75rem">PC Playtime Milestone Badge</span>`;
+        } else if (b.id === 'streaming') {
+            tip = `Streaming<br><span style="opacity:.75;font-size:0.75rem">Live Streamer Badge</span>`;
         }
         img.setAttribute('data-tippy-content', tip);
         row.appendChild(img);
@@ -604,7 +639,7 @@ async function fetchAppsMetadata(gameIds: string[]): Promise<Record<string, Game
 
 function getGameCoverUrl(meta: GameMeta): string {
     if (meta.cover_image) {
-        return `https://cdn.discordapp.com/app-icons/${meta.id}/${meta.cover_image}.webp?size=512`;
+        return `https://cdn.discordapp.com/app-icons/${meta.id}/${meta.cover_image}.webp?size=512&keep_aspect_ratio=true`;
     }
     if (meta.icon) {
         return `https://cdn.discordapp.com/app-icons/${meta.id}/${meta.icon}.webp?size=256`;
@@ -666,6 +701,10 @@ function renderGameGrid(
 
 async function renderGameWidgets(widgets: any[]) {
     if (!Array.isArray(widgets) || widgets.length === 0) return;
+
+    const wSig = JSON.stringify(widgets.map((w) => ({ id: w?.id, u: w?.updated_at, d: w?.data })));
+    if (wSig === lastWidgetsSig) return;
+    lastWidgetsSig = wSig;
 
     const byType: Record<string, Array<{ game_id: string; comment?: string; tags?: string[] }>> = {};
     widgets.forEach((w) => {
@@ -780,7 +819,8 @@ async function renderGameWidgets(widgets: any[]) {
 
 export async function fetchExtendedProfile() {
     try {
-        const res = await fetch(`https://dcdn.dstn.to/profile/${CONFIG.DISCORD_ID}`);
+        lastExtendedFetchMs = Date.now();
+        const res = await fetch(`https://dcdn.dstn.to/profile/${CONFIG.DISCORD_ID}`, { cache: 'no-store' });
         if (!res.ok) return;
         const json = await res.json();
         
@@ -790,7 +830,7 @@ export async function fetchExtendedProfile() {
         }
 
         if (Array.isArray(json.badges)) {
-            renderBadges(json.badges);
+            renderBadges(json.badges, json);
         }
 
         if (Array.isArray(json.widgets)) {
@@ -833,4 +873,15 @@ export async function fetchExtendedProfile() {
     } catch (e) {
         console.error("Failed to fetch extended profile", e);
     }
+}
+
+export function initExtendedProfilePolling() {
+    setInterval(() => {
+        if (!document.hidden) fetchExtendedProfile();
+    }, 60_000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - lastExtendedFetchMs > 20_000) {
+            fetchExtendedProfile();
+        }
+    });
 }
