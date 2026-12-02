@@ -1,3 +1,4 @@
+import tippy from 'tippy.js';
 import { CONFIG } from '../config';
 import { formatTime, showToast } from './utils';
 import { ytPlayer, updateBgmTitle, bgmCoverImg } from './youtube';
@@ -112,6 +113,7 @@ export function updatePresence(d: any) {
     const activityCard = document.getElementById('activity-card-container');
     const spotifyBox = document.getElementById('spotify-box');
     const gameBox = document.getElementById('game-box');
+    const idleBox = document.getElementById('rp-idle-box');
     const skeletonBox = document.getElementById('skeleton-box');
     const infoBox = document.querySelector('.activity-box');
 
@@ -233,6 +235,21 @@ export function updatePresence(d: any) {
             }
         }
 
+        // Sync compact idle status card (used when neither Spotify nor Game RP is active)
+        const idleAvatar = document.getElementById('rp-idle-avatar') as HTMLImageElement;
+        const idleBadge = document.getElementById('rp-idle-badge');
+        const idleName = document.getElementById('rp-idle-name');
+        const idleSub = document.getElementById('rp-idle-sub');
+        const idleStatus = document.getElementById('rp-idle-status');
+        if (idleAvatar) idleAvatar.src = av;
+        if (idleBadge) {
+            idleBadge.textContent = s.toUpperCase();
+            idleBadge.className = `side-badge ${s}`;
+        }
+        if (idleName) idleName.textContent = u.global_name || 'Nguyễn Ngọc Anh';
+        if (idleSub) idleSub.textContent = `${u.username || 'akari310'} • ${s.toUpperCase()}`;
+        if (idleStatus) idleStatus.textContent = cs?.state || (s === 'offline' ? 'Currently offline' : 'Not playing anything right now');
+
         // Rich Presence Logic
         const gameActivity = d.activities?.find((a: any) => a.type !== 4);
 
@@ -242,6 +259,7 @@ export function updatePresence(d: any) {
             activityCard.classList.remove('hidden');
             spotifyBox.classList.remove('hidden');
             gameBox.classList.add('hidden');
+            if (idleBox) idleBox.classList.add('hidden');
             if (skeletonBox) skeletonBox.classList.add('hidden');
             
             (document.getElementById('sp-art') as HTMLImageElement).src = d.spotify.album_art_url;
@@ -273,6 +291,7 @@ export function updatePresence(d: any) {
             activityCard.classList.remove('hidden');
             gameBox.classList.remove('hidden');
             spotifyBox.classList.add('hidden');
+            if (idleBox) idleBox.classList.add('hidden');
             if (skeletonBox) skeletonBox.classList.add('hidden');
             
             const rpHeader = document.getElementById('rp-header');
@@ -440,7 +459,11 @@ export function updatePresence(d: any) {
             }
             
         } else {
-            if (activityCard) activityCard.classList.add('hidden');
+            if (activityCard) activityCard.classList.remove('hidden');
+            if (spotifyBox) spotifyBox.classList.add('hidden');
+            if (gameBox) gameBox.classList.add('hidden');
+            if (skeletonBox) skeletonBox.classList.add('hidden');
+            if (idleBox) idleBox.classList.remove('hidden');
         }
 
         requestAnimationFrame(() => {
@@ -448,6 +471,311 @@ export function updatePresence(d: any) {
             if (infoBox) infoBox.classList.remove('fade-transition');
         });
     }, 300);
+}
+
+interface GameMeta {
+    id: string;
+    name: string;
+    cover_image?: string | null;
+    icon?: string | null;
+    steam?: string | null;
+    ts: number;
+}
+
+const APPS_CACHE_KEY = 'akari_discord_apps_v1';
+const APPS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+const GAME_FALLBACK_LINKS: Record<string, string> = {
+    '700136079562375258': 'https://playvalorant.com/',
+    '1402418491272986635': 'https://www.minecraft.net/',
+    '1121201675240210523': 'https://hsr.hoyoverse.com/',
+    '762434991303950386': 'https://genshin.hoyoverse.com/',
+    '1402418239342120960': 'https://osu.ppy.sh/',
+};
+
+const WIDGET_TAG_LABELS: Record<string, { label: string; icon: string }> = {
+    love_it: { label: 'Rất thích', icon: 'fa-solid fa-heart' },
+    kind_of_love_it: { label: 'Khá thích nó', icon: 'fa-solid fa-thumbs-up' },
+    like_it: { label: 'Thích', icon: 'fa-solid fa-thumbs-up' },
+    expert: { label: 'Chuyên gia', icon: 'fa-solid fa-award' },
+    experienced: { label: 'Có kinh nghiệm', icon: 'fa-solid fa-star' },
+    casual: { label: 'Chơi giải trí', icon: 'fa-solid fa-gamepad' },
+    better_than_you: { label: 'Tốt hơn bạn', icon: 'fa-solid fa-award' },
+    want_to_play: { label: 'Muốn chơi', icon: 'fa-solid fa-bookmark' },
+};
+
+function attachDiscordTippy(el: Element, htmlContent: string) {
+    if ((el as any)._tippy) (el as any)._tippy.destroy();
+    tippy(el, {
+        content: htmlContent,
+        allowHTML: true,
+        theme: 'discord',
+        animation: 'scale-subtle',
+        placement: 'top',
+        arrow: true,
+    });
+}
+
+function escapeHtml(s: string): string {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+}
+
+function renderBadges(badges: any[]) {
+    const row = document.getElementById('discord-badges-row');
+    if (!row || !Array.isArray(badges) || badges.length === 0) return;
+
+    row.innerHTML = '';
+    badges.forEach((b) => {
+        if (!b?.icon && !b?.simple_icon_url) return;
+        const img = document.createElement('img');
+        img.className = 'profile-badge';
+        img.alt = b.description || b.id || 'Badge';
+        const pngUrl = b.icon ? `https://cdn.discordapp.com/badge-icons/${b.icon}.png` : '';
+        img.src = pngUrl || b.simple_icon_url;
+        img.onerror = () => {
+            if (b.simple_icon_url && img.src !== b.simple_icon_url) {
+                img.src = b.simple_icon_url;
+            } else {
+                img.classList.add('hidden');
+            }
+        };
+
+        let tip = escapeHtml(b.description || b.id || '');
+        if (b.id === 'legacy_username' && b.description) {
+            const namePart = b.description.replace(/^Originally known as\s+/i, '');
+            tip = `Originally known as<br>${escapeHtml(namePart)}`;
+        } else if (b.id === 'april_fools_2026') {
+            tip = `Last Meadow Online<br>${escapeHtml(b.description || 'Level 100 Reached')}`;
+        } else if (b.id === 'orb_profile_badge') {
+            tip = `Collected the<br>Orb Profile Badge`;
+        }
+        img.setAttribute('data-tippy-content', tip);
+        row.appendChild(img);
+        attachDiscordTippy(img, tip);
+    });
+}
+
+async function fetchAppsMetadata(gameIds: string[]): Promise<Record<string, GameMeta>> {
+    const cache: Record<string, GameMeta> = {};
+    try {
+        const raw = localStorage.getItem(APPS_CACHE_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            const now = Date.now();
+            for (const [k, v] of Object.entries<any>(parsed)) {
+                if (v && v.name && typeof v.ts === 'number' && now - v.ts < APPS_CACHE_TTL_MS) {
+                    cache[k] = v;
+                }
+            }
+        }
+    } catch {}
+
+    const missing = gameIds.filter((id) => !cache[id]);
+    for (let i = 0; i < missing.length; i += 5) {
+        const batch = missing.slice(i, i + 5);
+        await Promise.all(
+            batch.map(async (id) => {
+                try {
+                    const res = await fetch(`https://discord.com/api/v10/applications/${id}/rpc`);
+                    if (!res.ok) return;
+                    const j = await res.json();
+                    const steamSku = Array.isArray(j.third_party_skus)
+                        ? j.third_party_skus.find((s: any) => s.distributor === 'steam')?.sku || null
+                        : null;
+                    cache[id] = {
+                        id,
+                        name: j.name || 'Unknown Game',
+                        cover_image: j.cover_image || null,
+                        icon: j.icon || null,
+                        steam: steamSku,
+                        ts: Date.now(),
+                    };
+                } catch {}
+            })
+        );
+    }
+
+    try {
+        localStorage.setItem(APPS_CACHE_KEY, JSON.stringify(cache));
+    } catch {}
+
+    return cache;
+}
+
+function getGameCoverUrl(meta: GameMeta): string {
+    if (meta.cover_image) {
+        return `https://cdn.discordapp.com/app-icons/${meta.id}/${meta.cover_image}.webp?size=512`;
+    }
+    if (meta.icon) {
+        return `https://cdn.discordapp.com/app-icons/${meta.id}/${meta.icon}.webp?size=256`;
+    }
+    return '';
+}
+
+function getGameHref(meta: GameMeta): string | null {
+    if (meta.steam) return `https://store.steampowered.com/app/${meta.steam}/`;
+    return GAME_FALLBACK_LINKS[meta.id] || null;
+}
+
+function renderGameGrid(
+    items: Array<{ game_id: string }>,
+    apps: Record<string, GameMeta>,
+    subEl: HTMLElement | null,
+    gridEl: HTMLElement | null,
+    countEl: HTMLElement | null
+) {
+    if (!subEl || !gridEl) return;
+    const valid = items.filter((g) => apps[g.game_id] && getGameCoverUrl(apps[g.game_id]));
+    if (!valid.length) {
+        subEl.classList.add('hidden');
+        return;
+    }
+
+    if (countEl) countEl.textContent = `(${valid.length})`;
+    gridEl.innerHTML = '';
+
+    valid.forEach((g, idx) => {
+        const meta = apps[g.game_id];
+        const href = getGameHref(meta);
+        const tile = document.createElement(href ? 'a' : 'div');
+        tile.className = 'fav-game-tile';
+        if (href) {
+            (tile as HTMLAnchorElement).href = href;
+            (tile as HTMLAnchorElement).target = '_blank';
+            (tile as HTMLAnchorElement).rel = 'noopener noreferrer';
+        }
+        const img = document.createElement('img');
+        img.src = getGameCoverUrl(meta);
+        img.alt = meta.name;
+        img.loading = idx < 8 ? 'eager' : 'lazy';
+        img.decoding = 'async';
+        img.onerror = () => {
+            if (meta.icon && meta.cover_image && !img.src.includes(meta.icon)) {
+                img.src = `https://cdn.discordapp.com/app-icons/${meta.id}/${meta.icon}.webp?size=256`;
+            } else {
+                tile.classList.add('hidden');
+            }
+        };
+        tile.appendChild(img);
+        gridEl.appendChild(tile);
+        attachDiscordTippy(tile, escapeHtml(meta.name));
+    });
+
+    subEl.classList.remove('hidden');
+}
+
+async function renderGameWidgets(widgets: any[]) {
+    if (!Array.isArray(widgets) || widgets.length === 0) return;
+
+    const byType: Record<string, Array<{ game_id: string; comment?: string; tags?: string[] }>> = {};
+    widgets.forEach((w) => {
+        const type = w?.data?.type;
+        const games = w?.data?.games;
+        if (type && Array.isArray(games) && games.length > 0) {
+            byType[type] = games;
+        }
+    });
+
+    const fav = byType.favorite_games || [];
+    const played = byType.played_games || [];
+    const wishlist = byType.want_to_play_games || [];
+    const allIds = [...new Set([...fav, ...played, ...wishlist].map((g) => g.game_id))];
+    if (!allIds.length) return;
+
+    const apps = await fetchAppsMetadata(allIds);
+    const gamesDivider = document.getElementById('games-divider');
+    const gamesSection = document.getElementById('games-section');
+    const activityCard = document.getElementById('activity-card-container');
+    const spotlightSub = document.getElementById('spotlight-game-sub');
+    const spotlightSlot = document.getElementById('spotlight-game-slot');
+
+    let anyRendered = false;
+
+    if (fav.length > 0 && spotlightSub && spotlightSlot && apps[fav[0].game_id]) {
+        const item = fav[0];
+        const meta = apps[item.game_id];
+        const href = getGameHref(meta);
+        spotlightSlot.innerHTML = '';
+
+        const card = document.createElement(href ? 'a' : 'div');
+        card.className = 'spotlight-game-card';
+        if (href) {
+            (card as HTMLAnchorElement).href = href;
+            (card as HTMLAnchorElement).target = '_blank';
+            (card as HTMLAnchorElement).rel = 'noopener noreferrer';
+        }
+
+        const cover = document.createElement('img');
+        cover.className = 'spotlight-game-cover';
+        cover.src = getGameCoverUrl(meta);
+        cover.alt = meta.name;
+        cover.decoding = 'async';
+
+        const info = document.createElement('div');
+        info.className = 'spotlight-game-info';
+
+        const title = document.createElement('div');
+        title.className = 'spotlight-game-title';
+        title.textContent = meta.name;
+        info.appendChild(title);
+
+        if (item.comment) {
+            const note = document.createElement('div');
+            note.className = 'spotlight-game-note';
+            note.textContent = item.comment;
+            info.appendChild(note);
+        }
+
+        if (Array.isArray(item.tags) && item.tags.length > 0) {
+            const tagsRow = document.createElement('div');
+            tagsRow.className = 'spotlight-game-tags';
+            item.tags.forEach((rawTag) => {
+                const mapped = WIDGET_TAG_LABELS[rawTag] || {
+                    label: rawTag.replace(/_/g, ' '),
+                    icon: 'fa-solid fa-tag',
+                };
+                const pill = document.createElement('span');
+                pill.className = 'game-tag';
+                pill.innerHTML = `<i class="${mapped.icon}" aria-hidden="true"></i> ${escapeHtml(mapped.label)}`;
+                tagsRow.appendChild(pill);
+            });
+            info.appendChild(tagsRow);
+        }
+
+        card.appendChild(cover);
+        card.appendChild(info);
+        spotlightSlot.appendChild(card);
+        spotlightSub.classList.remove('hidden');
+        anyRendered = true;
+    }
+
+    if (played.length > 0) {
+        renderGameGrid(
+            played,
+            apps,
+            document.getElementById('played-games-sub'),
+            document.getElementById('played-games-grid'),
+            document.getElementById('played-games-count')
+        );
+        anyRendered = true;
+    }
+
+    if (wishlist.length > 0) {
+        renderGameGrid(
+            wishlist,
+            apps,
+            document.getElementById('wishlist-games-sub'),
+            document.getElementById('wishlist-games-grid'),
+            document.getElementById('wishlist-games-count')
+        );
+        anyRendered = true;
+    }
+
+    if (anyRendered) {
+        if (gamesDivider) gamesDivider.classList.remove('hidden');
+        if (gamesSection) gamesSection.classList.remove('hidden');
+        if (activityCard) activityCard.classList.remove('hidden');
+    }
 }
 
 export async function fetchExtendedProfile() {
@@ -459,6 +787,14 @@ export async function fetchExtendedProfile() {
         if (json.user && json.user.accent_color) {
             const hex = '#' + json.user.accent_color.toString(16).padStart(6, '0');
             document.documentElement.style.setProperty('--c-lavender', hex);
+        }
+
+        if (Array.isArray(json.badges)) {
+            renderBadges(json.badges);
+        }
+
+        if (Array.isArray(json.widgets)) {
+            renderGameWidgets(json.widgets).catch((e) => console.error('Failed to render game widgets', e));
         }
 
         const nameplateEl = document.getElementById('nameplate') as HTMLImageElement;
