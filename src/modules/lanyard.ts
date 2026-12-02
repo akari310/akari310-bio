@@ -110,6 +110,14 @@ export function updatePresence(d: any) {
     if (!d?.discord_user) return;
     const u = d.discord_user;
 
+    if (d.kv && typeof d.kv === 'object') {
+        const prevKv = JSON.stringify(latestKv);
+        latestKv = d.kv;
+        if (latestProfileJson && Array.isArray(latestProfileJson.badges) && JSON.stringify(latestKv) !== prevKv) {
+            renderBadges(latestProfileJson.badges, latestProfileJson);
+        }
+    }
+
     const activityCard = document.getElementById('activity-card-container');
     const spotifyBox = document.getElementById('spotify-box');
     const gameBox = document.getElementById('game-box');
@@ -487,6 +495,13 @@ const APPS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 let lastBadgesSig = '';
 let lastWidgetsSig = '';
 let lastExtendedFetchMs = 0;
+let latestKv: Record<string, string> = {};
+let latestProfileJson: any = null;
+
+// Verified badge tier milestones keyed by Discord badge icon hash
+const BADGE_ICON_TIERS: Record<string, string> = {
+    '452bbe19d924544ab70cfd8f3cc0e446': 'Dedicated · 75+ hrs played',
+};
 
 const GAME_FALLBACK_LINKS: Record<string, string> = {
     '700136079562375258': 'https://playvalorant.com/',
@@ -544,7 +559,7 @@ function renderBadges(badges: any[], profileJson: any) {
     ).size;
     const steamGames = profileJson?.connected_accounts?.find((a: any) => a.type === 'steam')?.metadata?.game_count;
 
-    const sig = JSON.stringify({ badges, totalGames, steamGames });
+    const sig = JSON.stringify({ badges, totalGames, steamGames, kv: latestKv });
     if (sig === lastBadgesSig) return;
     lastBadgesSig = sig;
 
@@ -565,7 +580,11 @@ function renderBadges(badges: any[], profileJson: any) {
         };
 
         let tip = escapeHtml(b.description || b.id || '');
-        if (b.id === 'legacy_username' && b.description) {
+        const kvVal = b.id && latestKv[b.id] ? String(latestKv[b.id]).trim() : '';
+        const tierLabel = b.icon && BADGE_ICON_TIERS[b.icon] ? BADGE_ICON_TIERS[b.icon] : '';
+        if (kvVal) {
+            tip = `${escapeHtml(b.description || b.id || '')}<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(kvVal)}</span>`;
+        } else if (b.id === 'legacy_username' && b.description) {
             const namePart = b.description.replace(/^Originally known as\s+/i, '');
             tip = `Originally known as<br>${escapeHtml(namePart)}`;
         } else if (b.id === 'april_fools_2026') {
@@ -575,14 +594,14 @@ function renderBadges(badges: any[], profileJson: any) {
         } else if (b.id === 'account_age') {
             tip = getAccountAgeDetail();
         } else if (b.id === 'game_variety') {
-            const extra = totalGames > 0
+            const extra = tierLabel || (totalGames > 0
                 ? `${totalGames} games in collection` + (steamGames ? ` · ${steamGames} on Steam` : '')
-                : 'Played various PC games';
+                : 'Played various PC games');
             tip = `Game Variety<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(extra)}</span>`;
         } else if (b.id === 'game_time') {
-            tip = `Game Time<br><span style="opacity:.75;font-size:0.75rem">PC Playtime Milestone Badge</span>`;
+            tip = `Game Time<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(tierLabel || 'PC Playtime Milestone Badge')}</span>`;
         } else if (b.id === 'streaming') {
-            tip = `Streaming<br><span style="opacity:.75;font-size:0.75rem">Live Streamer Badge</span>`;
+            tip = `Streaming<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(tierLabel || 'Live Streamer Badge')}</span>`;
         }
         img.setAttribute('data-tippy-content', tip);
         row.appendChild(img);
@@ -823,6 +842,7 @@ export async function fetchExtendedProfile() {
         const res = await fetch(`https://dcdn.dstn.to/profile/${CONFIG.DISCORD_ID}`, { cache: 'no-store' });
         if (!res.ok) return;
         const json = await res.json();
+        latestProfileJson = json;
         
         if (json.user && json.user.accent_color) {
             const hex = '#' + json.user.accent_color.toString(16).padStart(6, '0');
