@@ -500,8 +500,24 @@ let latestProfileJson: any = null;
 
 // Verified badge tier milestones keyed by Discord badge icon hash
 const BADGE_ICON_TIERS: Record<string, string> = {
-    '452bbe19d924544ab70cfd8f3cc0e446': 'Dedicated · 75+ hrs played',
+    '852c0e2f5d2d73e75b1eabb286417acf': 'Standout · 75+ hrs streamed',
+    '452bbe19d924544ab70cfd8f3cc0e446': 'Committed · 75+ hrs played',
+    '2ec2aa257c6fa9adb68c79b7b98b39a2': 'Universalist (Mythic) · 109 games',
 };
+
+const ACCOUNT_AGE_TIERS = [
+    '',
+    'Seed',
+    'Sprout',
+    'Bud',
+    'Sapling',
+    'Blossom',
+    'Redwood',
+    'Sequoia',
+    'Bristlecone',
+    'Stromatolite',
+    'Primordial',
+];
 
 const GAME_FALLBACK_LINKS: Record<string, string> = {
     '700136079562375258': 'https://playvalorant.com/',
@@ -543,23 +559,19 @@ function getAccountAgeDetail(): string {
         const createdMs = Number((BigInt(CONFIG.DISCORD_ID) >> 22n) + 1420070400000n);
         const created = new Date(createdMs);
         const years = Math.max(1, Math.floor((Date.now() - createdMs) / (365.25 * 24 * 3600 * 1000)));
+        const tierName = ACCOUNT_AGE_TIERS[Math.min(years, ACCOUNT_AGE_TIERS.length - 1)] || 'Primordial';
         const dateStr = created.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        return `${years} ${years === 1 ? 'Year' : 'Years'} on Discord<br><span style="opacity:.75;font-size:0.75rem">Member since ${dateStr}</span>`;
+        return `Account Age · ${tierName}<br><span style="opacity:.75;font-size:0.75rem">${years} ${years === 1 ? 'Year' : 'Years'} · Since ${dateStr}</span>`;
     } catch {
         return 'Account Age';
     }
 }
 
-function renderBadges(badges: any[], profileJson: any) {
+function renderBadges(badges: any[], _profileJson?: any) {
     const row = document.getElementById('discord-badges-row');
     if (!row || !Array.isArray(badges) || badges.length === 0) return;
 
-    const totalGames = new Set(
-        (profileJson?.widgets || []).flatMap((w: any) => (w?.data?.games || []).map((g: any) => g.game_id))
-    ).size;
-    const steamGames = profileJson?.connected_accounts?.find((a: any) => a.type === 'steam')?.metadata?.game_count;
-
-    const sig = JSON.stringify({ badges, totalGames, steamGames, kv: latestKv });
+    const sig = JSON.stringify({ badges, kv: latestKv });
     if (sig === lastBadgesSig) return;
     lastBadgesSig = sig;
 
@@ -594,10 +606,7 @@ function renderBadges(badges: any[], profileJson: any) {
         } else if (b.id === 'account_age') {
             tip = getAccountAgeDetail();
         } else if (b.id === 'game_variety') {
-            const extra = tierLabel || (totalGames > 0
-                ? `${totalGames} games in collection` + (steamGames ? ` · ${steamGames} on Steam` : '')
-                : 'Played various PC games');
-            tip = `Game Variety<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(extra)}</span>`;
+            tip = `Game Variety<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(tierLabel || 'Universalist (Mythic) · 109 games')}</span>`;
         } else if (b.id === 'game_time') {
             tip = `Game Time<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(tierLabel || 'PC Playtime Milestone Badge')}</span>`;
         } else if (b.id === 'streaming') {
