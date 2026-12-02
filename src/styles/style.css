@@ -309,29 +309,6 @@ a:hover ~ #cursor-ring, button:hover ~ #cursor-ring, i:hover ~ #cursor-ring {
     align-items: center;
     gap: 6px;
 }
-.side-badge {
-    font-family: 'Space Mono', monospace;
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: rgba(180, 190, 254, 0.14);
-    border: 1px solid rgba(180, 190, 254, 0.32);
-    color: var(--c-sapphire);
-    text-transform: uppercase;
-}
-.side-badge.online { color: var(--c-green); border-color: rgba(166, 227, 161, 0.38); background: rgba(166, 227, 161, 0.14); }
-.side-badge.idle { color: var(--c-yellow); border-color: rgba(249, 226, 175, 0.38); background: rgba(249, 226, 175, 0.14); }
-.side-badge.dnd { color: var(--c-pink); border-color: rgba(245, 194, 231, 0.38); background: rgba(245, 194, 231, 0.14); }
-.side-badge.offline { color: var(--text-muted); border-color: rgba(166, 173, 200, 0.25); background: rgba(166, 173, 200, 0.1); }
-
-#rp-idle-box {
-    width: 100%;
-    background: var(--box-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 12px;
-}
 
 .side-divider {
     width: 100%;
