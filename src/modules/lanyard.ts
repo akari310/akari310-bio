@@ -478,11 +478,54 @@ let lastExtendedFetchMs = 0;
 let latestKv: Record<string, string> = {};
 let latestProfileJson: any = null;
 
+const BADGE_TIER_CACHE_KEY = 'akari_badge_tier_cache_v1';
+
 // Verified badge tier milestones keyed by Discord badge icon hash
 const BADGE_ICON_TIERS: Record<string, string> = {
     '852c0e2f5d2d73e75b1eabb286417acf': 'Standout · 75+ hrs streamed',
     '452bbe19d924544ab70cfd8f3cc0e446': 'Committed · 75+ hrs played',
+    '269355d438e62bd1f45e127b34459caf': 'Serious · 150+ hrs played',
     '2ec2aa257c6fa9adb68c79b7b98b39a2': 'Universalist (Mythic) · 109 games',
+};
+
+// Official 10-tier milestone progression for Discord activity badges (used to auto-detect future level-ups)
+const PROGRESSIVE_BADGE_TIERS: Record<string, readonly string[]> = {
+    game_time: [
+        'Casual · 1+ hr played',
+        'Recreational · 5+ hrs played',
+        'Dedicated · 20+ hrs played',
+        'Committed · 75+ hrs played',
+        'Serious · 150+ hrs played',
+        'Devoted · 300+ hrs played',
+        'Seasoned · 500+ hrs played',
+        'Ironclad · 1,000+ hrs played',
+        'Unshakeable · 2,000+ hrs played',
+        'Eternal · 5,000+ hrs played',
+    ],
+    streaming: [
+        'Newcomer · 1+ hr streamed',
+        'Fledgling · 5+ hrs streamed',
+        'Breakout · 20+ hrs streamed',
+        'Standout · 75+ hrs streamed',
+        'Trendsetter · 150+ hrs streamed',
+        'Headliner · 300+ hrs streamed',
+        'Star · 500+ hrs streamed',
+        'Sensation · 1,000+ hrs streamed',
+        'Visionary · 2,000+ hrs streamed',
+        'Phenomenon · 5,000+ hrs streamed',
+    ],
+    game_variety: [
+        'Sampler · 2+ games played',
+        'Dabbler · 5+ games played',
+        'Enthusiast · 10+ games played',
+        'Ranger · 15+ games played',
+        'Explorer · 20+ games played',
+        'Adventurer · 30+ games played',
+        'Voyager · 40+ games played',
+        'Maverick · 60+ games played',
+        'Polymath · 80+ games played',
+        'Universalist (Mythic) · 100+ games',
+    ],
 };
 
 const ACCOUNT_AGE_TIERS = [
@@ -534,6 +577,104 @@ function escapeHtml(s: string): string {
     return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
 }
 
+function readCachedBadgeTiers(): Record<string, string> {
+    try {
+        const raw = localStorage.getItem(BADGE_TIER_CACHE_KEY);
+        return raw ? JSON.parse(raw) : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveCachedBadgeTier(iconHash: string, label: string) {
+    try {
+        const cache = readCachedBadgeTiers();
+        cache[iconHash] = label;
+        localStorage.setItem(BADGE_TIER_CACHE_KEY, JSON.stringify(cache));
+    } catch {}
+}
+
+function classifyBadgeTierIndex(meanH: number, avgS: number): number {
+    if ((avgS < 58 && meanH >= 185 && meanH <= 215) || avgS <= 15) return 0;
+    if (meanH >= 75 && meanH < 120) return 1;
+    if (meanH >= 120 && meanH < 160) return 2;
+    if (meanH >= 160 && meanH < 188) return 3;
+    if (meanH >= 188 && meanH < 204) return 4;
+    if (meanH >= 204 && meanH < 240) return 5;
+    if (meanH >= 240 && meanH < 282) return 6;
+    if (meanH >= 282 && meanH < 326) return 7;
+    if (meanH >= 326 || meanH < 15) return 8;
+    return 9;
+}
+
+/** Auto-detect the badge milestone tier from a CORS-enabled badge PNG when a user levels up to an unmapped icon hash. */
+function detectBadgeTierByIcon(badgeId: string, badgeTitle: string, iconHash: string, imgEl: HTMLImageElement) {
+    const tiers = PROGRESSIVE_BADGE_TIERS[badgeId];
+    if (!tiers || !iconHash) return;
+
+    const probe = new Image();
+    probe.crossOrigin = 'anonymous';
+    probe.onload = () => {
+        try {
+            const w = Math.min(64, probe.naturalWidth || 32);
+            const h = Math.min(64, probe.naturalHeight || 32);
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.drawImage(probe, 0, 0, w, h);
+            const data = ctx.getImageData(0, 0, w, h).data;
+
+            let sumS = 0;
+            let count = 0;
+            let sumSin = 0;
+            let sumCos = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                if (data[i + 3] < 180) continue;
+                const r = data[i] / 255;
+                const g = data[i + 1] / 255;
+                const b = data[i + 2] / 255;
+                const max = Math.max(r, g, b);
+                const min = Math.min(r, g, b);
+                const l = ((max + min) / 2) * 100;
+                if (l < 15 || l > 92) continue;
+
+                let s = 0;
+                let hue = 0;
+                if (max !== min) {
+                    const d = max - min;
+                    s = (l > 50 ? d / (2 - max - min) : d / (max + min)) * 100;
+                    if (max === r) hue = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+                    else if (max === g) hue = ((b - r) / d + 2) / 6;
+                    else hue = ((r - g) / d + 4) / 6;
+                }
+                sumS += s;
+                count++;
+                if (s >= 18) {
+                    const rad = hue * 2 * Math.PI;
+                    sumSin += Math.sin(rad) * s;
+                    sumCos += Math.cos(rad) * s;
+                }
+            }
+            if (!count) return;
+            const avgS = sumS / count;
+            let meanH = (Math.atan2(sumSin, sumCos) * 180) / Math.PI;
+            if (meanH < 0) meanH += 360;
+
+            const idx = classifyBadgeTierIndex(meanH, avgS);
+            const resolved = tiers[idx];
+            if (!resolved) return;
+
+            saveCachedBadgeTier(iconHash, resolved);
+            const nextTip = `${escapeHtml(badgeTitle)}<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(resolved)}</span>`;
+            imgEl.setAttribute('data-tippy-content', nextTip);
+            attachDiscordTippy(imgEl, nextTip);
+        } catch {}
+    };
+    probe.src = `https://media.discordapp.net/badge-icons/${iconHash}.png`;
+}
+
 function getAccountAgeDetail(): string {
     try {
         const createdMs = Number((BigInt(CONFIG.DISCORD_ID) >> 22n) + 1420070400000n);
@@ -573,7 +714,9 @@ function renderBadges(badges: any[], _profileJson?: any) {
 
         let tip = escapeHtml(b.description || b.id || '');
         const kvVal = b.id && latestKv[b.id] ? String(latestKv[b.id]).trim() : '';
-        const tierLabel = b.icon && BADGE_ICON_TIERS[b.icon] ? BADGE_ICON_TIERS[b.icon] : '';
+        const cachedTiers = readCachedBadgeTiers();
+        const tierLabel = b.icon ? (BADGE_ICON_TIERS[b.icon] || cachedTiers[b.icon] || '') : '';
+        const needsAutoTier = !kvVal && !tierLabel && b.icon && !!PROGRESSIVE_BADGE_TIERS[b.id];
         if (kvVal) {
             tip = `${escapeHtml(b.description || b.id || '')}<br><span style="opacity:.75;font-size:0.75rem">${escapeHtml(kvVal)}</span>`;
         } else if (b.id === 'legacy_username' && b.description) {
@@ -595,6 +738,9 @@ function renderBadges(badges: any[], _profileJson?: any) {
         img.setAttribute('data-tippy-content', tip);
         row.appendChild(img);
         attachDiscordTippy(img, tip);
+        if (needsAutoTier) {
+            detectBadgeTierByIcon(b.id, b.description || b.id, b.icon, img);
+        }
     });
 }
 
