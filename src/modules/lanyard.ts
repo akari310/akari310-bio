@@ -1051,7 +1051,7 @@ export async function fetchExtendedProfile() {
 export function initExtendedProfilePolling() {
     setInterval(() => {
         if (!document.hidden) fetchExtendedProfile();
-    }, 60_000);
+    }, 180_000);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && Date.now() - lastExtendedFetchMs > 20_000) {
             fetchExtendedProfile();
