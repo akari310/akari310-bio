@@ -549,12 +549,135 @@ a.spotlight-game-card:hover {
     justify-content: center;
     align-items: center;
     flex-wrap: wrap; /* Allow wrapping on small screens */
-    gap: 30px;
+    gap: 24px;
     width: 100%;
-    max-width: 1000px;
+    max-width: 1220px;
     margin: auto; /* Magic centering that prevents top cutoff */
     padding: 70px 20px 20px 20px; /* Top padding protects the overflowing avatar */
     transition: all 0.5s ease;
+}
+
+#repo-card-container {
+    width: 355px;
+    max-width: 100%;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.repo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+}
+
+.repo-card {
+    position: relative;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: var(--box-bg);
+    border: 1px solid var(--border-color);
+    text-align: left;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.repo-card:hover {
+    border-color: var(--c-lavender);
+    background: var(--hover-bg);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(180, 190, 254, 0.2);
+}
+
+.repo-card-stretch {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    z-index: 1;
+}
+
+.repo-top {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+.repo-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    object-fit: cover;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+}
+
+.repo-identity {
+    min-width: 0;
+    flex: 1;
+}
+
+.repo-title {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+}
+
+.repo-slug {
+    display: block;
+    margin-top: 2px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.repo-desc {
+    margin: 8px 0 0;
+    font-size: 0.76rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+
+.repo-links {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.repo-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-color);
+    text-decoration: none;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.repo-pill:hover {
+    background: var(--hover-bg);
+    border-color: var(--c-lavender);
+}
+
+.repo-pill-accent {
+    color: var(--c-lavender);
+    border-color: rgba(180, 190, 254, 0.3);
+    background: rgba(180, 190, 254, 0.1);
+}
+
+.repo-pill-accent:hover {
+    background: rgba(180, 190, 254, 0.22);
+    border-color: var(--c-lavender);
 }
 
 #activity-card-container {
@@ -948,7 +1071,8 @@ a.spotlight-game-card:hover {
     transition: opacity 0.3s ease;
 }
 
-#activity-inner {
+#activity-inner,
+#repo-inner {
     align-items: stretch;
 }
 
