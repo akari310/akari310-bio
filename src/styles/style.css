@@ -332,25 +332,34 @@ a:hover ~ #cursor-ring, button:hover ~ #cursor-ring, i:hover ~ #cursor-ring {
     display: flex;
     flex-direction: column;
 }
-.fav-games-scroll {
-    max-height: 255px;
+.fav-games-scroll,
+.repo-list {
     overflow-y: auto;
     padding-right: 5px;
     display: flex;
     flex-direction: column;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(180, 190, 254, 0.4) transparent;
+}
+.fav-games-scroll {
+    max-height: 255px;
     gap: 12px;
 }
-.fav-games-scroll::-webkit-scrollbar {
+.fav-games-scroll::-webkit-scrollbar,
+.repo-list::-webkit-scrollbar {
     width: 4px;
 }
-.fav-games-scroll::-webkit-scrollbar-track {
+.fav-games-scroll::-webkit-scrollbar-track,
+.repo-list::-webkit-scrollbar-track {
     background: transparent;
 }
-.fav-games-scroll::-webkit-scrollbar-thumb {
+.fav-games-scroll::-webkit-scrollbar-thumb,
+.repo-list::-webkit-scrollbar-thumb {
     background: rgba(180, 190, 254, 0.4);
     border-radius: 999px;
 }
-.fav-games-scroll::-webkit-scrollbar-thumb:hover {
+.fav-games-scroll::-webkit-scrollbar-thumb:hover,
+.repo-list::-webkit-scrollbar-thumb:hover {
     background: var(--c-lavender);
 }
 
@@ -574,10 +583,9 @@ a.spotlight-game-card:hover {
 }
 
 .repo-list {
-    display: flex;
-    flex-direction: column;
     gap: 10px;
     width: 100%;
+    max-height: 365px;
 }
 
 .repo-card {
