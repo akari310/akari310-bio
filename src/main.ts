@@ -14,6 +14,7 @@ import {
     initEasterEgg, 
     initAnonymousForm, 
     initCopyLinks,
+    initReadMenu,
     userInteracted
 } from './modules/ui';
 
@@ -27,6 +28,7 @@ initTabs();
 initEasterEgg();
 initAnonymousForm();
 initCopyLinks();
+initReadMenu();
 
 // 2. Initialize YouTube BGM
 initYouTube(() => userInteracted);

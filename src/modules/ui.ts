@@ -443,3 +443,43 @@ export function initCopyLinks() {
         });
     });
 }
+
+// Read (Mực) Quick Menu Popover
+export function initReadMenu() {
+    const wrap = document.getElementById('read-menu-wrap');
+    const btn = document.getElementById('read-menu-btn');
+    const popover = document.getElementById('read-menu-popover');
+    if (!wrap || !btn || !popover) return;
+
+    const setOpen = (open: boolean) => {
+        popover.classList.toggle('hidden', !open);
+        btn.classList.toggle('is-open', open);
+        btn.setAttribute('aria-expanded', String(open));
+        if (open) {
+            const tip = (btn as any)._tippy;
+            tip?.hide?.();
+        }
+    };
+
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(popover.classList.contains('hidden'));
+    });
+
+    popover.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', () => setOpen(false));
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!popover.classList.contains('hidden') && !wrap.contains(e.target as Node)) {
+            setOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !popover.classList.contains('hidden')) {
+            setOpen(false);
+            btn.focus();
+        }
+    });
+}

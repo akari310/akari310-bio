@@ -109,7 +109,27 @@
         <div class="top-left-controls">
             <a href="https://home.akari.nx.kg" target="_blank" class="control-btn" data-tippy-content="Go to Hub" aria-label="Go to Hub"><i class="fa-solid fa-house"></i></a>
             <a href="https://music.akari.nx.kg/" target="_blank" rel="noopener noreferrer" class="control-btn" data-tippy-content="Lossless Music" aria-label="Open Lossless Music"><i class="fa-solid fa-compact-disc"></i></a>
-            <a href="https://read.akari.nx.kg/" target="_blank" rel="noopener noreferrer" class="control-btn" data-tippy-content="Mực — Đọc truyện tranh" aria-label="Open Mực Manga Reader"><i class="fa-solid fa-book-open"></i></a>
+            <div class="read-menu-wrap" id="read-menu-wrap">
+                <button type="button" id="read-menu-btn" class="control-btn" data-tippy-content="Read (Mực)" aria-label="Open Mực Read menu" aria-haspopup="menu" aria-expanded="false" aria-controls="read-menu-popover">
+                    <i class="fa-solid fa-book-open"></i>
+                </button>
+                <div id="read-menu-popover" class="quick-popover hidden" role="menu" aria-label="Mực Read links">
+                    <a href="https://dash.akari.indevs.in/" target="_blank" rel="noopener noreferrer" class="quick-popover-item" role="menuitem">
+                        <span class="quick-popover-icon is-dash"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></span>
+                        <span class="quick-popover-text">
+                            <span class="quick-popover-title">Dashboard</span>
+                            <span class="quick-popover-sub">dash.akari.indevs.in</span>
+                        </span>
+                    </a>
+                    <a href="https://read.akari.nx.kg/" target="_blank" rel="noopener noreferrer" class="quick-popover-item" role="menuitem">
+                        <span class="quick-popover-icon is-read"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span>
+                        <span class="quick-popover-text">
+                            <span class="quick-popover-title">Web đọc truyện</span>
+                            <span class="quick-popover-sub">read.akari.nx.kg</span>
+                        </span>
+                    </a>
+                </div>
+            </div>
         </div>
 
         <!-- Top Right Controls -->
